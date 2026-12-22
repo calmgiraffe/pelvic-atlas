@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+biome=.tools/formatter/package/biome.exe
+[[ -x $biome ]] || biome=biome
+files=()
+while IFS= read -r -d '' path; do
+    case "$path" in
+        three.js|*.min.js|*.min.css) continue ;;
+        *.js|*.mjs|*.cjs|*.css|*.html) ;;
+        *) continue ;;
+    esac
+    if [[ ! -f $path || -L $path ]] || ! git --literal-pathspecs diff --quiet -- "$path"; then
+        echo "Cannot safely format $path. Separate unstaged changes before committing." >&2
+        exit 1
+    fi
+    files+=("./$path")
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if (( ${#files[@]} )); then
+    "$biome" format --write "${files[@]}"
+    git --literal-pathspecs add -- "${files[@]}"
+fi

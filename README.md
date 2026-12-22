@@ -12,6 +12,34 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Use `python3` or `py` if needed. The browser loads JavaScript modules and fetches mesh files over HTTP. No package installation or build step is required.
 
+## Contributing
+
+Set up the pre-commit hook once in each new clone, from the repository root.
+
+### Windows x64
+
+```sh
+powershell -NoProfile -ExecutionPolicy Bypass -File .githooks/setup.ps1
+```
+
+This downloads Biome into `.tools/formatter`, which Git ignores, and sets the clone's hooks path to `.githooks`.
+
+### macOS
+
+With [Node.js](https://nodejs.org/) installed, run
+
+```sh
+npm install -g @biomejs/biome@2.6.12
+biome --version
+git config --local core.hooksPath .githooks
+```
+
+This installs Biome globally, confirms that it is on your `PATH`, and sets the clone's hooks path. The same commands work on Linux.
+
+### What the hook does
+
+The hook formats staged JS, CSS and HTML files. See [AGENTS.md](AGENTS.md) for coding style, manual tests and commit guidelines.
+
 ## Project files
 
 - `app.js` manages the controls and playback. `content.js` contains scenarios, labels and explanatory text.

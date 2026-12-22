@@ -1,24 +1,73 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5"><title>Pelvic Lab · 3D pelvic floor simulator</title>
-<link rel="stylesheet" href="style.css"><link rel="icon" href="logo.svg">
-</head><body>
-<header><div class="brand"><img src="logo.svg" width="39" height="39" alt="">Pelvic Lab</div>
-<nav id="modes" aria-label="Simulation"></nav><div class="end"><button id="lang"></button><button id="guide"></button></div></header>
-<main>
-<section id="stage">
-<div id="surface"><canvas id="model" tabindex="0" aria-label="Interactive 3D anatomy"></canvas><div id="shadow"></div><svg id="lines"></svg><div id="pins"></div><div id="load">Loading 3D anatomy…</div></div>
-<div id="top"><button id="view" class="float"></button><button id="labels" class="float"></button><button class="float square" id="expand"></button></div>
-<button id="trace" class="float" hidden></button><div id="views" class="float" hidden></div>
-<div id="zoom" class="float"></div>
-<div id="orientation"><canvas width="180" height="180" id="axis"></canvas></div>
-<div id="help"></div>
-<div id="player" class="float"><button id="play"></button><div id="track"><div class="spread"><strong id="phase"></strong><span id="clock"></span></div><input id="time" type="range" min="0" max="1000" value="0"></div><button id="speed">1×</button><button id="loop"></button></div>
-</section>
-<aside>
-<section class="controls"><div id="chooser"><span id="modelName"></span><div class="compare" id="sex"></div></div><div class="spread"><h1 id="title"></h1><button id="reset"></button></div>
-<p id="caption"></p><div id="adjust"></div><div id="watch"></div></section>
-<section id="anatomy"><div class="spread"><h2 id="layers"></h2><button id="all"></button></div><div id="rows"></div></section>
-<div id="foot"></div>
-</aside></main>
-<dialog id="dialog"><div id="manual"></div><button id="close"></button></dialog>
-<script type="module" src="app.js"></script></body></html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
+        <title>Pelvic Lab · 3D pelvic floor simulator</title>
+        <link rel="stylesheet" href="style.css">
+        <link rel="icon" href="logo.svg">
+    </head>
+    <body>
+        <header>
+            <div class="brand"><img src="logo.svg" width="39" height="39" alt="">Pelvic Lab</div>
+            <nav id="modes" aria-label="Simulation"></nav>
+            <div class="end"><button id="lang"></button><button id="guide"></button></div>
+        </header>
+        <main>
+            <section id="stage">
+                <div id="surface">
+                    <canvas id="model" tabindex="0" aria-label="Interactive 3D anatomy"></canvas>
+                    <div id="shadow"></div>
+                    <svg id="lines"></svg>
+                    <div id="pins"></div>
+                    <div id="load">Loading 3D anatomy…</div>
+                </div>
+                <div id="top">
+                    <button id="view" class="float"></button><button id="labels" class="float"></button
+                    ><button class="float square" id="expand"></button>
+                </div>
+                <button id="trace" class="float" hidden></button>
+                <div id="views" class="float" hidden></div>
+                <div id="zoom" class="float"></div>
+                <div id="orientation"><canvas width="180" height="180" id="axis"></canvas></div>
+                <div id="help"></div>
+                <div id="player" class="float">
+                    <button id="play"></button>
+                    <div id="track">
+                        <div class="spread"><strong id="phase"></strong><span id="clock"></span></div>
+                        <input id="time" type="range" min="0" max="1000" value="0">
+                    </div>
+                    <button id="speed">1×</button><button id="loop"></button>
+                </div>
+            </section>
+            <aside>
+                <section class="controls">
+                    <div id="chooser">
+                        <span id="modelName"></span>
+                        <div class="compare" id="sex"></div>
+                    </div>
+                    <div class="spread">
+                        <h1 id="title"></h1>
+                        <button id="reset"></button>
+                    </div>
+                    <p id="caption"></p>
+                    <div id="adjust"></div>
+                    <div id="watch"></div>
+                </section>
+                <section id="anatomy">
+                    <div class="spread">
+                        <h2 id="layers"></h2>
+                        <button id="all"></button>
+                    </div>
+                    <div id="rows"></div>
+                </section>
+                <div id="foot"></div>
+            </aside>
+        </main>
+        <dialog id="dialog">
+            <div id="manual"></div>
+            <button id="close"></button>
+        </dialog>
+        <script type="module" src="app.js"></script>
+    </body>
+</html>
