@@ -45,6 +45,11 @@ for (const [x, y, z, pow, color] of [
     camera.add(light, light.target)
     light.target.position.z = -1
 }
+
+/**
+ * Load the meshes and keep a copy of each mesh's original vertex positions in base.
+ * Save the callback from app.js as active so draw() can read the current animation state.
+ */
 export async function init(api) {
     active = api
     const assets = await Promise.all(
@@ -118,6 +123,8 @@ function resize() {
     renderer.setSize(w, h, false)
     draw()
 }
+
+/** Fit the visible anatomy in the camera view. Passing keep = true preserves rotation and zoom. */
 export function frame(i = 0, keep = false) {
     if (!active) return
     const s = active(),
@@ -178,6 +185,8 @@ export function frame(i = 0, keep = false) {
     updateMaterials()
     draw()
 }
+
+/** Apply the opacity from alpha[id] to each mesh and hide layers outside the selected model. */
 function updateMaterials() {
     let a = active().alpha
     for (let m of meshes) {
@@ -195,11 +204,18 @@ function updateMaterials() {
         m.renderOrder = i >= 12 ? i - 6 : i === 6 ? 5 : i === 0 ? 4 : 0
     }
 }
+
 export function refresh() {
     if (!active) return
     updateMaterials()
     draw()
 }
+
+/**
+ * Return the new [x, y, z] for one vertex of part id using the pose s from adjust().
+ * To trace peak inhalation, use s = [0, 1, 0, 0]. The pelvic floor (id 1) uses
+ * shift = -8. The diaphragm (id 5) uses breath directly to lower y by up to 31 model units.
+ */
 function deform(id, x, y, z, s) {
     let [lift, breath, pressure, release] = s
     const shift = lift * 15 - breath * 8 - pressure * 8 - release * 5
@@ -279,7 +295,14 @@ function deform(id, x, y, z, s) {
     }
     return [x, y, z]
 }
+
 let last = ''
+
+/**
+ * Read the current pose via active() and update visible meshes whose motion changed.
+ * Each step of three reads one original x, y, z triple from base. Starting from base
+ * keeps movement from accumulating across frames. renderer.render() displays the result.
+ */
 export function draw() {
     if (!renderer || !w || !spread) return
     let s = active(),

@@ -1,6 +1,12 @@
 import icons from './icons.js'
 import { scenarios, parts, views, manual, examples, abdomen } from './content.js'
 import { init, frame, scale, draw, refresh } from './scene.js'
+
+// To trace Breathing, follow two clicks and then one animation frame.
+// Breathing → reset(1) → defaults() → sample() → render()
+// Play → run(true) enables the loop that starts after init() finishes.
+// Each playing frame → tick() → sample() → adjust() → draw() → deform() in scene.js
+
 const $ = (id) => document.getElementById(id)
 const icon = (key, n = 18) =>
     '<svg aria-hidden="true" width="' +
@@ -25,14 +31,18 @@ function setWall(value) {
     for (const i of abdomen) alpha[i] = value
 }
 const mainView = () => [0, 0, 6, 6, 6][mode]
+
+// Global state variables
 let savedCam = 0,
     fr = false,
+    // mode is the active scenario's index in the scenarios array in content.js.
+    // 0 = Lift & release, 1 = Breathing, 2 = Coughing, 3 = Bowel movement, 4 = Prolapse.
     mode = linkedMode(),
     alpha = [],
     selected = -1,
     saved = null,
     pose = [],
-    view = 0,
+    view = 0, // view is the current camera view index in the views array in content.js.
     cam = 0,
     labels = true,
     playing = false,
@@ -45,9 +55,20 @@ let savedCam = 0,
     compare = false,
     ready = false
 const t = (s) => s.split('|')[+fr] || s.split('|')[0],
+    // This arrow function reads the current mode on each call. For Breathing, sc().seconds is 8.
     sc = () => scenarios[mode]
+
+/** Clamp x to [0, 1] and ease the movement so it starts and ends gradually. */
 const smooth = (x) => (x = Math.min(1, Math.max(0, x))) * x * (3 - 2 * x)
+
+/** Rise from 0 to 1 between a and b, hold until c, then fall to 0 by d. Times are fractions of a cycle. */
 const pulse = (x, a, b, c, d) => smooth((x - a) / (b - a)) * (1 - smooth((x - c) / (d - c)))
+
+/**
+ * Restore the scenario's layer opacities and camera, keeping the playback position.
+ * The final [mode] picks one row. Each column matches a part ID in content.js.
+ * For Breathing, alpha[5] shows the diaphragm and alpha[6] sets the transversus to 18% opacity.
+ */
 function defaults() {
     alpha = [
         [1, 1, 1, 1, 0, 0, 0, 0],
@@ -56,6 +77,7 @@ function defaults() {
         [0.15, 1, 0, 1, 1, 0, 0, 0],
         [0, 1, 1, 1, 0, 0, 0, 0],
     ][mode]
+    // Spread (...) appends the four opacities individually, like Python's list.extend().
     alpha.push(...(female ? (mode === 0 ? [1, 1, 1, 1] : [1, 1, 0, 0]) : [0, 0, 0, 0]))
     alpha.push(0, 0, 0)
     wallOpen = wallLink()
@@ -65,8 +87,19 @@ function defaults() {
     selected = -1
     cam = view = mainView()
 }
+
+/**
+ * Convert elapsed seconds into slider values and a phase index for the active scenario.
+ * Follow mode === 1 at 4 seconds. x is 4 / 8, so the cosine gives values = [1]
+ * at peak inhalation. Both tick() and the timeline slider use this calculation.
+ */
 function sample() {
     const x = elapsed / sc().seconds
+    // mode 0 is Lift & release, 1 is Breathing, 2 is Coughing, 3 is Bowel movement, 4 is Prolapse.
+
+    // values = normalized movement parameters (0–1)
+    // phase = the section of the timeline animation, purely front-end
+
     if (!mode) {
         values = [pulse(x, 0.06, 0.36, 0.55, 0.91)]
         phase = x < 0.06 || x > 0.91 ? 0 : x < 0.36 ? 1 : x < 0.55 ? 2 : 3
@@ -91,14 +124,26 @@ function sample() {
         phase = x <= 0.07 || x >= 0.95 ? 0 : x < 0.42 ? 1 : x <= 0.62 ? 2 : 3
     }
 }
+
+/**
+ * Map the sliders to the pose that scene.js reads, update the controls and call draw().
+ * The first four pose entries are lift, breath, pressure and release. Prolapse adds kind and amount.
+ * For Breathing, array destructuring sets a to values[0] and leaves b undefined.
+ * At 4 seconds the selected row gives pose = [0, 1, 0, 0].
+ */
 function adjust() {
     const [a, b] = values
+
+    // pose = [lift, breath, pressure, release]
+    // These 4 parameters are used by deform() in scene.js
+    // to calculate the displacement of each vertex.
+    // Prolapse adds two extra parameters: [kind, amount].
     pose = [
-        [a, 0, 0, 0],
-        [0, a, 0, 0],
-        [b, 0, a, 0],
-        [0.15 * (1 - b), 0, a, b],
-        [0, 0, 0, 0, kind, a],
+        [a, 0, 0, 0],               // Lift & release
+        [0, a, 0, 0],               // Breathing
+        [b, 0, a, 0],               // Coughing
+        [0.15 * (1 - b), 0, a, b],  // Bowel movement
+        [0, 0, 0, 0, kind, a],      // Prolapse
     ][mode]
     if (mode === 4) {
         $('base').setAttribute('aria-pressed', a === 0)
@@ -114,11 +159,20 @@ function adjust() {
     $('time').value = (elapsed / sc().seconds) * 1000
     paint($('time'))
     $('clock').textContent = elapsed.toFixed(1) + ' / ' + sc().seconds + ' s'
+
+    // For pelvic floor vertices, deform() computes shift = 15*lift - 8*breath - 8*pressure - 5*release.
+    // Each vertex moves from its resting height by Δy = shift * f, where f ranges from 0 to 1
+    // based on its position. At peak inhalation, shift = -8, so a vertex with f = 0.5 drops 4 units.
     draw()
 }
 function paint(el) {
     el.style.setProperty('--progress', (el.value / el.max) * 100 + '%')
 }
+
+/**
+ * Configure a button by element or ID. Assigning action to onclick saves a function
+ * for the browser to call later. For example, () => reset(i) remembers this button's i.
+ */
 function button(el, html, title, action, on) {
     if (typeof el === 'string') el = $(el)
     el.innerHTML = html
@@ -126,6 +180,12 @@ function button(el, html, title, action, on) {
     el.onclick = action
     if (on !== undefined) el.setAttribute('aria-pressed', on)
 }
+
+/**
+ * Set the playing flag that tick() checks and switch the Play/Pause icon.
+ * The click handler evaluates !playing at click time. Play resumes a paused or
+ * scrubbed cycle, but starts at zero after a manual adjustment or a finished cycle.
+ */
 function run(on) {
     playing = on
     if (on && (!guided || elapsed >= sc().seconds)) {
@@ -459,6 +519,12 @@ function rows() {
         }
     })
 }
+
+/**
+ * Build the scenario's movement sliders and comparison buttons.
+ * Dragging a movement slider pauses playback and writes directly to values[i].
+ * The leading + converts the input's text to a number before division by 100.
+ */
 function controls() {
     $('adjust').innerHTML = sc()
         .controls.map(
@@ -563,6 +629,11 @@ function controls() {
         $('adjust').prepend(bar)
     }
 }
+
+/**
+ * Handle a scenario selection. Breathing calls reset(1), so mode becomes 1
+ * before defaults() picks the layers and sample() calculates the pose inputs at time zero.
+ */
 function reset(i) {
     if (i === 4) {
         female = true
@@ -586,6 +657,12 @@ function reset(i) {
     $('stage').scrollIntoView({ block: 'nearest' })
     document.querySelector('aside').scrollTop = 0
 }
+
+/**
+ * Rebuild the interface and connect its event handlers. Find scenarios.forEach()
+ * for the scenario buttons and run(playing) for Play. Subsequent animation frames
+ * update the existing controls through adjust() instead of rebuilding them here.
+ */
 function render() {
     document.documentElement.lang = fr ? 'fr' : 'en'
     $('modelName').textContent = t('Anatomy model|Modèle')
@@ -673,6 +750,8 @@ function render() {
         'Anterior, posterior, left, right, superior, inferior|Antérieur, postérieur, gauche, droite, supérieur, inférieur',
     )
     $('time').ariaLabel = t('Animation timeline|Chronologie')
+    // Scrubbing pauses the cycle and maps the timeline's 0–1000 range to seconds.
+    // Keeping guided true lets Play resume from the selected time.
     $('time').oninput = (e) => {
         run(false)
         guided = true
@@ -788,6 +867,13 @@ document.addEventListener('keydown', (e) => {
 })
 let before = 0
 document.addEventListener('visibilitychange', () => (before = performance.now()))
+
+/**
+ * The browser passes a timestamp in milliseconds to this animation callback.
+ * While playing in a visible tab, advance elapsed by the time since the previous
+ * frame (capped at 0.32 seconds before applying speed), then sample and draw.
+ * Schedule the next callback even while paused so run(true) can resume the cycle.
+ */
 function tick(ms) {
     if (playing && !document.hidden) {
         elapsed += Math.min((ms - before) * 0.001, 0.32) * speed
@@ -805,6 +891,9 @@ function tick(ms) {
     requestAnimationFrame(tick)
 }
 window.addEventListener('hashchange', () => reset(linkedMode()))
+
+// Startup runs once. The arrow function passed to init() returns a fresh object
+// whenever scene.js calls active(), so draw() sees the latest pose and alpha.
 defaults()
 sample()
 render()
@@ -826,6 +915,7 @@ init(() => ({
         }
     },
 }))
+    // Once the meshes have loaded, frame the model and schedule the first tick.
     .then(() => {
         ready = true
         frame(cam)
